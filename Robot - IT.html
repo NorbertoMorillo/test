@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automatizador de Navegación USAP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        
+        /* Animación suave para el indicador de estado */
+        .pulse-dot {
+            animation: pulse-animation 2s infinite;
+        }
+
+        @keyframes pulse-animation {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .logs-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .logs-container::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        .logs-container::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        .logs-container::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-3xl bg-slate-800 rounded-xl shadow-2xl border border-slate-700 overflow-hidden">
+        
+        <!-- Header -->
+        <div class="bg-slate-900 p-6 border-b border-slate-700 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-400">Bot de Navegación UTEXA!</h1>
+                <p class="text-slate-400 text-sm mt-1">Apertura aleatoria (5s - 30s)</p>
+            </div>
+            <div id="statusIndicator" class="flex items-center gap-2 px-3 py-1 rounded-full bg-red-900/30 border border-red-500/50 text-red-400 text-xs font-bold uppercase transition-all duration-300">
+                <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                Detenido
+            </div>
+        </div>
+
+        <!-- Main Stats Panel -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-6">
+            <!-- Time Counter -->
+            <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
+                <h2 class="text-slate-400 text-xs uppercase tracking-wider mb-2">Tiempo Total de Ejecución</h2>
+                <div id="totalTimer" class="text-4xl font-mono text-white font-bold">00:00:00</div>
+                <div class="text-xs text-slate-500 mt-1">HH : MM : SS</div>
+            </div>
+
+            <!-- Cycle Counter -->
+            <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
+                <h2 class="text-slate-400 text-xs uppercase tracking-wider mb-2">Ciclos Completados</h2>
+                <div class="flex items-end gap-2">
+                    <span id="cycleCounter" class="text-4xl font-mono text-blue-400 font-bold">0</span>
+                    <span class="text-sm text-slate-400 mb-2">páginas abiertas</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Countdown Bar -->
+        <div class="px-6 mb-2">
+            <div class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>Próxima apertura en:</span>
+                <span id="countdownText">-- s</span>
+            </div>
+            <div class="w-full bg-slate-700 rounded-full h-2.5 overflow-hidden">
+                <div id="progressBar" class="bg-blue-500 h-2.5 rounded-full transition-all duration-1000 ease-linear" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="p-6 flex gap-4 border-t border-slate-700 bg-slate-800/50">
+            <button id="btnStart" onclick="startScript()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-lg shadow-emerald-900/20 flex justify-center items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                INICIAR
+            </button>
+            <button id="btnStop" onclick="stopScript()" disabled class="flex-1 bg-slate-700 text-slate-500 font-bold py-3 px-4 rounded-lg cursor-not-allowed transition-colors flex justify-center items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                DETENER
+            </button>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="px-6 pb-2 text-center">
+            <label class="inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="modeToggle" class="sr-only peer" checked>
+                <div class="relative w-11 h-6 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                <span class="ms-3 text-sm font-medium text-slate-300">Abrir en Pestaña Nueva (Recomendado)</span>
+            </label>
+            <p class="text-[10px] text-slate-500 mt-1">*Desactivar para intentar cargar en iframe (puede fallar por seguridad del sitio)</p>
+        </div>
+
+        <!-- Log Console -->
+        <div class="bg-black/40 p-4 h-48 overflow-y-auto logs-container font-mono text-xs border-t border-slate-700" id="logConsole">
+            <div class="text-slate-500 italic">Esperando inicio...</div>
+        </div>
+    </div>
+
+    <!-- Hidden Iframe container for fallback mode -->
+    <div id="iframeContainer" class="hidden w-full max-w-3xl mt-4 h-96 border border-slate-700 rounded bg-white">
+        <iframe id="viewerFrame" src="about:blank" class="w-full h-full" sandbox="allow-same-origin allow-scripts allow-forms"></iframe>
+    </div>
+
+    <script>
+        // Configuración
+        const urls = [
+
+
+            "https://10.107.188.11/",
+            "https://10.107.188.12/",
+            "https://10.107.188.14/",
+            "https://10.107.188.15/",
+            "https://10.107.188.16/",
+            "https://10.107.188.17/",
+            "https://10.107.188.18/",
+            "https://10.107.188.19/",
+
+            "http://10.107.72.36/login/",
+
+            "http://10.107.148.50/",
+            "http://10.107.148.51/",
+            "http://10.107.148.52/",
+            "http://10.107.148.53/",
+            "http://10.107.148.54/",
+            "http://10.107.148.55/",
+            "http://10.107.148.56/",
+            "http://10.107.148.57/",
+            "http://10.107.148.58/",
+            "http://10.107.148.59/",
+            "http://10.107.148.60/",
+            "https://app.powerbi.com/reportEmbed?reportId=b18aad9d-1465-426c-8c3b-1c3b6e629a58&autoAuth=true&ctid=19c2a518-7eea-4ea1-8224-adb96466683d"
+
+
+        ];
+
+        // Estado Global
+        let isRunning = false;
+        let startTime = null;
+        let timerInterval = null;
+        let nextActionTimeout = null;
+        let countdownInterval = null;
+        let cycles = 0;
+        let pages = 0;
+        let externalWindow = null;
+
+        // Elementos DOM
+        const btnStart = document.getElementById('btnStart');
+        const btnStop = document.getElementById('btnStop');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const totalTimerDisplay = document.getElementById('totalTimer');
+        const cycleCounterDisplay = document.getElementById('cycleCounter');
+        const logConsole = document.getElementById('logConsole');
+        const progressBar = document.getElementById('progressBar');
+        const countdownText = document.getElementById('countdownText');
+        const modeToggle = document.getElementById('modeToggle');
+        const iframeContainer = document.getElementById('iframeContainer');
+        const viewerFrame = document.getElementById('viewerFrame');
+
+        // Formato de tiempo
+        function formatTime(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        // Logger
+        function log(message, type = 'info') {
+            const entry = document.createElement('div');
+            const time = new Date().toLocaleTimeString();
+            let color = type === 'error' ? 'text-red-400' : 'text-emerald-400';
+            if (type === 'wait') color = 'text-blue-300';
+            
+            entry.innerHTML = `<span class="text-slate-500">[${time}]</span> <span class="${color}">${message}</span>`;
+            logConsole.appendChild(entry);
+            logConsole.scrollTop = logConsole.scrollHeight;
+        }
+
+        // Lógica del Temporizador Total
+        function startTotalTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                totalTimerDisplay.textContent = formatTime(elapsed);
+            }, 1000);
+        }
+
+        // Lógica Principal de Ciclos
+        function triggerCycle() {
+            if (!isRunning) return;
+
+            // 1.0 Calcular siguiente tiempo aleatorio (5000 a 30000 milissegundos)
+            //const randomDelay = Math.floor(Math.random() * (30000 - 5000 + 1) + 5000);
+            //const randomSeconds = Math.round(randomDelay / 1000);
+
+            //1.1 RandomDetay controla la cantidad de milisegundos que esta abierta una pagina
+            const randomDelay = 30000;
+            //const randomDelay = 5000;
+            const randomSeconds = 30;
+
+            // 2. Seleccionar URL aleatoria
+            //const randomUrl = urls[Math.floor(Math.random() * urls.length)];
+
+            const randomUrl = urls[pages];
+           
+
+            // 3. Ejecutar acción (Abrir URL)
+            const useNewTab = modeToggle.checked;
+            
+            try {
+                if (useNewTab) {
+                    iframeContainer.classList.add('hidden');
+                    // Usar un nombre de ventana constante ('usapWindow') hace que se recargue la misma pestaña
+                    // en lugar de abrir 100 pestañas nuevas.
+                    externalWindow = window.open(randomUrl, 'usapWindow');
+                    if (!externalWindow) {
+                        log("⚠️ Popup bloqueado. Por favor permite popups para este sitio.", "error");
+                    } else {
+                        log(`Abriendo: ${randomUrl.substring(25, 60)}...`);
+                    }
+                } else {
+                    // Modo iframe
+                    iframeContainer.classList.remove('hidden');
+                    viewerFrame.src = randomUrl;
+                    log(`Cargando en iframe: ${randomUrl.substring(25, 60)}...`);
+                }
+                 if (pages >= urls.length - 1) { 
+                    pages = 0;
+                } else {
+                    pages++;
+                }
+            
+                cycles++;
+                cycleCounterDisplay.textContent = cycles;
+                //cycleCounterDisplay.textContent = pages;
+                
+            } catch (e) {
+                log("Error al intentar abrir la URL", "error");
+            }
+
+            // 4. Iniciar cuenta regresiva para el siguiente ciclo
+            log(`Esperando ${randomSeconds} segundos...`, "wait");
+            startCountdown(randomDelay);
+
+            // 5. Programar siguiente llamada
+            nextActionTimeout = setTimeout(triggerCycle, randomDelay);
+        }
+
+        function startCountdown(duration) {
+            let remaining = duration;
+            const step = 100; // actualizar cada 100ms
+            
+            clearInterval(countdownInterval);
+            
+            countdownInterval = setInterval(() => {
+                if (!isRunning) {
+                    clearInterval(countdownInterval);
+                    return;
+                }
+                
+                remaining -= step;
+                const percentage = ((duration - remaining) / duration) * 100;
+                const secondsLeft = Math.ceil(remaining / 1000);
+                
+                progressBar.style.width = `${percentage}%`;
+                countdownText.textContent = `${secondsLeft} s`;
+
+                if (remaining <= 0) {
+                    clearInterval(countdownInterval);
+                }
+            }, step);
+        }
+
+        // Funciones de Control
+        function startScript() {
+            if (isRunning) return;
+            
+            isRunning = true;
+            cycles = 0;
+            //Pages = 0;
+            cycleCounterDisplay.textContent = "0";
+            logConsole.innerHTML = ""; // Limpiar log anterior
+            
+            // Actualizar UI
+            btnStart.disabled = true;
+            btnStart.classList.add('opacity-50', 'cursor-not-allowed');
+            btnStart.classList.remove('hover:bg-emerald-500');
+            
+            btnStop.disabled = false;
+            btnStop.classList.remove('bg-slate-700', 'text-slate-500', 'cursor-not-allowed');
+            btnStop.classList.add('bg-red-600', 'text-white', 'hover:bg-red-500');
+            
+            statusIndicator.classList.remove('bg-red-900/30', 'border-red-500/50', 'text-red-400');
+            statusIndicator.classList.add('bg-emerald-900/30', 'border-emerald-500/50', 'text-emerald-400');
+            statusIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span> Ejecutando';
+            //statusIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span> Norberto';
+
+            log("🚀 Iniciando secuencia...");
+            startTotalTimer();
+            triggerCycle(); // Primer ciclo inmediato
+        }
+
+        function stopScript() {
+            isRunning = false;
+            
+            // Limpiar temporizadores
+            clearInterval(timerInterval);
+            clearTimeout(nextActionTimeout);
+            clearInterval(countdownInterval);
+            
+            // Actualizar UI
+            btnStart.disabled = false;
+            btnStart.classList.remove('opacity-50', 'cursor-not-allowed');
+            btnStart.classList.add('hover:bg-emerald-500');
+            
+            btnStop.disabled = true;
+            btnStop.classList.add('bg-slate-700', 'text-slate-500', 'cursor-not-allowed');
+            btnStop.classList.remove('bg-red-600', 'text-white', 'hover:bg-red-500');
+
+            statusIndicator.classList.add('bg-red-900/30', 'border-red-500/50', 'text-red-400');
+            statusIndicator.classList.remove('bg-emerald-900/30', 'border-emerald-500/50', 'text-emerald-400');
+            statusIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span> Detenido';
+
+            progressBar.style.width = '0%';
+            countdownText.textContent = '-- s';
+            log("🛑 Ejecución detenida por el usuario.", "error");
+        }
+    </script>
+</body>
+</html>
